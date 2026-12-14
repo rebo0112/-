@@ -2,6 +2,15 @@ const socket = io();
 const $ = id => document.getElementById(id);
 let role = null, roomCode = null, playerName = null, currentQuestion = null, answerLocked = false, countdownTimer = null;
 
+function enterRaceMode() {
+  document.body.classList.add("race-mode");
+  $("teacherView").classList.add("hidden");
+  $("studentView").classList.add("hidden");
+  $("teacherTab").classList.add("hidden");
+  $("studentTab").classList.add("hidden");
+  $("raceView").classList.remove("hidden");
+}
+
 function showTab(which) {
   $("teacherTab").classList.toggle("active", which === "teacher");
   $("studentTab").classList.toggle("active", which === "student");
@@ -33,7 +42,6 @@ $("joinRoom").onclick = () => {
     $("joinRoom").disabled = true;
     $("joinCode").disabled = true; $("joinName").disabled = true;
     renderState(result.state);
-    $("raceView").classList.remove("hidden");
   });
 };
 $("startRace").onclick = () => {
@@ -59,7 +67,9 @@ function renderState(state) {
     $("teacherStatus").textContent = state.status === "lobby" ? "等待學生加入" : state.status === "finished" ? "比賽結束" : "比賽進行中";
   }
   if (role === "student" || role === "teacher") {
-    $("raceView").classList.remove("hidden");
+    if (state.status === "countdown" || state.status === "racing" || state.status === "finished") {
+      enterRaceMode();
+    }
     $("lanes").innerHTML = state.players.map(p => `
       <div class="lane"><b class="small">${escapeHtml(p.name)}</b>
       <div class="track"><div class="finish"></div><span class="car" style="left:${Math.max(2,Math.min(96,p.distance/500*100))}%">${p.id === socket.id ? "🐱" : "🐈"}</span></div>
