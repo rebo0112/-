@@ -93,10 +93,11 @@ function renderState(state) {
       <div class="track"><div class="startline"></div><div class="finish"></div><span class="car" style="left:${Math.max(0,Math.min(94,p.distance/500*94))}%">${p.id === socket.id ? "🐱" : "🐈"}</span></div>
       <b class="small" style="text-align:right">${Math.round(p.distance)}m</b></div>`).join("");
   }
-  if (role === "teacher" && ["countdown", "racing"].includes(state.status)) {
-    $("teacherRacePanel").classList.remove("hidden");
+  if (role === "teacher" && ["countdown", "racing", "finished"].includes(state.status)) {
+    $("teacherStatsPanel").classList.remove("hidden");
+    renderTeacherStats(state.players);
   } else {
-    $("teacherRacePanel").classList.add("hidden");
+    $("teacherStatsPanel").classList.add("hidden");
   }
   if (state.status === "countdown") {
     startCountdown(state.countdownAt);
@@ -105,12 +106,15 @@ function renderState(state) {
   if (state.status === "racing") {
     $("countdownPanel").classList.add("hidden");
     if (role === "student") $("questionPanel").classList.remove("hidden");
-    if (role === "teacher") $("teacherRacePanel").classList.remove("hidden");
+    if (role === "teacher") {
+      $("teacherStatsPanel").classList.remove("hidden");
+      renderTeacherStats(state.players);
+    }
     if (lastRaceStatus !== "racing") startMusic();
   }
   if (state.status === "finished") {
     $("questionPanel").classList.add("hidden");
-    $("teacherRacePanel").classList.add("hidden");
+    $("teacherStatsPanel").classList.add("hidden");
     $("results").classList.remove("hidden");
     $("winners").innerHTML = (state.winners || []).slice(0,3).map((w,i)=>
       `<div>${["🥇 冠軍","🥈 亞軍","🥉 季軍"][i]}　${escapeHtml(w.name)}</div>`).join("");
@@ -118,6 +122,30 @@ function renderState(state) {
   }
   lastRaceStatus = state.status;
 }
+function renderTeacherStats(players = []) {
+  $("teacherStatsCount").textContent = `${players.length} 位選手`;
+  const sorted = [...players].sort((a, b) => (a.rank || 999) - (b.rank || 999));
+  $("teacherStatsList").innerHTML = sorted.length ? sorted.map(p => {
+    const total = Number(p.totalQuestions || 0);
+    const correct = Number(p.correctCount || 0);
+    const wrong = Number(p.wrongCount || 0);
+    const accuracy = total ? Math.round(correct / total * 100) : 0;
+    const rankIcon = p.rank === 1 ? "🥇" : p.rank === 2 ? "🥈" : p.rank === 3 ? "🥉" : `第 ${p.rank || "—"} 名`;
+    return `<article class="teacher-stat-card">
+      <div class="teacher-stat-top"><strong>${rankIcon} ${escapeHtml(p.name)}</strong><span class="connection ${p.connected ? "online" : "offline"}">${p.connected ? "● 在線" : "○ 離線"}</span></div>
+      <div class="teacher-stat-grid">
+        <div><small>目前距離</small><b>${Math.round(p.distance || 0)}m</b></div>
+        <div><small>答題題數</small><b>${total}</b></div>
+        <div><small>正確</small><b class="correct-number">${correct}</b></div>
+        <div><small>錯誤</small><b class="wrong-number">${wrong}</b></div>
+        <div><small>正確率</small><b>${accuracy}%</b></div>
+        <div><small>目前排名</small><b>第 ${p.rank || "—"} 名</b></div>
+      </div>
+      <div class="accuracy-bar"><span style="width:${accuracy}%"></span></div>
+    </article>`;
+  }).join("") : '<p class="muted center">目前沒有選手資料</p>';
+}
+
 function startCountdown(at) {
   $("countdownPanel").classList.remove("hidden");
   if (countdownTimer) clearInterval(countdownTimer);

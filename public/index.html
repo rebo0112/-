@@ -51,11 +51,9 @@
       <p id="feedback" class="message" aria-live="polite"></p>
       <p id="streak" class="muted"></p>
     </div>
-    <div id="teacherRacePanel" class="panel center hidden">
-      <div class="teacher-race-icon">🏎️ 🐱 🏁</div>
-      <h2>全班競賽進行中</h2>
-      <p class="muted">所有賽車由同一條起跑線出發，往右方終點前進。</p>
-      <p class="muted">賽道位置會與學生裝置即時同步。</p>
+    <div id="teacherStatsPanel" class="panel hidden">
+      <div class="teacher-stats-heading"><h2>📊 選手答題狀況</h2><span id="teacherStatsCount" class="muted small">0 位選手</span></div>
+      <div id="teacherStatsList" class="teacher-stats-list" aria-live="polite"></div>
     </div>
     <div id="results" class="panel center hidden">
       <h2>🏆 比賽結束！</h2><div id="winners" class="winners"></div>
