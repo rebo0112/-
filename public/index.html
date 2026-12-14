@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>九九喵喵賽車</title><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="wrap">
+  <header><h1>🏁 九九喵喵賽車</h1><p>500 公尺直線競速</p></header>
+  <nav class="tabs"><button id="teacherTab" class="active">👨‍🏫 教師模式</button><button id="studentTab">🐱 學生加入</button></nav>
+
+  <section id="teacherView">
+    <div class="panel">
+      <h2>建立競賽教室</h2>
+      <button id="createRoom" class="primary">＋ 建立新教室</button>
+      <div id="teacherRoom" class="hidden center">
+        <p>請學生輸入教室編號</p><div id="roomCode" class="code">------</div>
+        <p id="teacherStatus">等待學生加入</p>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="row"><h2>已加入學生</h2><b id="studentCount">0 人</b></div>
+      <div id="studentList" class="muted">請先建立教室</div>
+      <button id="startRace" class="primary full" disabled>🏎️ 開始比賽</button>
+      <button id="resetRoom" class="secondary full hidden">結束本場教室</button>
+    </div>
+  </section>
+
+  <section id="studentView" class="hidden">
+    <div class="panel">
+      <h2>加入競賽教室</h2>
+      <label>教室編號<input id="joinCode" inputmode="numeric" maxlength="6" placeholder="老師提供的六位數編號"></label>
+      <label>學生姓名<input id="joinName" maxlength="12" placeholder="輸入姓名"></label>
+      <button id="joinRoom" class="primary full">加入教室</button>
+      <p id="joinMessage" class="message"></p>
+      <div id="waiting" class="center hidden"><div class="big">🐱 🏎️</div><b>已加入！等待老師開始比賽</b></div>
+    </div>
+  </section>
+
+  <section id="raceView" class="hidden">
+    <div class="panel">
+      <div class="row"><h2>🏁 全班賽道</h2><b>終點 500m</b></div>
+      <div class="labels"><span>起點 0m</span><span>終點 500m</span></div>
+      <div id="lanes"></div>
+      <div class="scale"><span>0</span><span>125m</span><span>250m</span><span>375m</span><span>500m</span></div>
+    </div>
+    <div id="countdownPanel" class="panel center hidden"><div class="muted">全班同步起跑</div><div id="countdown" class="countdown">3</div></div>
+    <div id="questionPanel" class="panel center hidden">
+      <h2>🐱 乘法挑戰</h2><div id="question" class="question">準備中</div>
+      <div id="answers" class="answers"></div>
+      <p id="feedback" class="message" aria-live="polite"></p>
+      <p id="streak" class="muted"></p>
+    </div>
+    <div id="results" class="panel center hidden">
+      <h2>🏆 比賽結束！</h2><div id="winners" class="winners"></div>
+    </div>
+  </section>
+  <p id="globalMessage" class="muted small"></p>
+  <footer>正式多人連線版・各裝置透過同一教室編號同步競賽</footer>
+</main>
+<script src="/socket.io/socket.io.js"></script><script src="/app.js"></script>
+</body></html>
