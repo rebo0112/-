@@ -31,8 +31,12 @@ function publicState(room) {
     countdownAt: room.countdownAt || null,
     players: [...room.players.values()].map(p => ({
       id: p.id, name: p.name, distance: p.distance,
-      connected: p.connected, finished: p.finished
-    })),
+      connected: p.connected, finished: p.finished,
+      totalQuestions: p.totalQuestions || 0,
+      correctCount: p.correctCount || 0,
+      wrongCount: p.wrongCount || 0,
+      accuracy: (p.totalQuestions || 0) ? Math.round((p.correctCount || 0) / p.totalQuestions * 100) : 0
+    })).sort((a, b) => b.distance - a.distance || b.accuracy - a.accuracy || a.name.localeCompare(b.name, "zh-Hant")) .map((p, index, arr) => ({ ...p, rank: index + 1 })),
     winners: room.winners
   };
 }
@@ -78,6 +82,7 @@ io.on("connection", socket => {
 
     const player = {
       id: socket.id, name, distance: 0, streak: 0,
+      totalQuestions: 0, correctCount: 0, wrongCount: 0,
       connected: true, finished: false, question: null
     };
     room.players.set(socket.id, player);
@@ -103,6 +108,7 @@ io.on("connection", socket => {
       room.startedAt = Date.now();
       for (const p of room.players.values()) {
         p.distance = 0; p.streak = 0; p.finished = false;
+        p.totalQuestions = 0; p.correctCount = 0; p.wrongCount = 0;
         sendQuestion(p);
       }
       broadcast(room);
@@ -122,6 +128,9 @@ io.on("connection", socket => {
     }
 
     const correct = submitted === player.question.answer;
+    player.totalQuestions = (player.totalQuestions || 0) + 1;
+    if (correct) player.correctCount = (player.correctCount || 0) + 1;
+    else player.wrongCount = (player.wrongCount || 0) + 1;
     let movement;
     if (correct) {
       player.streak += 1;
@@ -169,4 +178,4 @@ io.on("connection", socket => {
   });
 });
 
-server.listen(PORT, () => console.log(`九九喵喵賽車 running on ${PORT}`));
+server.listen(PORT, () => console.log(`乘法喵咪賽車 running on ${PORT}`));
