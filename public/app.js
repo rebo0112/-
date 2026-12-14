@@ -1,7 +1,7 @@
 const socket = io();
 const $ = id => document.getElementById(id);
 let role = null, roomCode = null, playerName = null, currentQuestion = null, answerLocked = false, countdownTimer = null;
-let audioContext = null, audioEnabled = true, musicTimer = null, lastCountdownValue = null, lastRaceStatus = "lobby";
+let audioContext = null, audioEnabled = true, audioReady = false, musicTimer = null, musicStep = 0, lastCountdownValue = null, lastRaceStatus = "lobby";
 
 function enterRaceMode() {
   document.body.classList.add("race-mode");
@@ -20,15 +20,20 @@ function showTab(which) {
 }
 $("teacherTab").onclick = () => showTab("teacher");
 $("studentTab").onclick = () => showTab("student");
+$("audioToggle").textContent = "🔊 點我啟用音樂／音效";
 $("audioToggle").onclick = () => {
   audioEnabled = !audioEnabled;
-  $("audioToggle").textContent = audioEnabled ? "🔊 音樂／音效：開" : "🔇 音樂／音效：關";
-  $("audioToggle").setAttribute("aria-pressed", String(audioEnabled));
-  if (!audioEnabled) stopMusic();
-  else {
-    unlockAudio();
-    if (["countdown", "racing"].includes(lastRaceStatus)) startMusic();
+  if (!audioEnabled) {
+    stopMusic();
+    $("audioToggle").textContent = "🔇 音樂／音效：關";
+  } else {
+    unlockAudio().then(() => {
+      $("audioToggle").textContent = "🔊 音樂／音效：開";
+      if (["countdown", "racing"].includes(lastRaceStatus)) startMusic();
+      playTone(740, 0.12, "sine", 0.045);
+    }).catch(() => { $("audioToggle").textContent = "🔊 再點一次啟用音效"; });
   }
+  $("audioToggle").setAttribute("aria-pressed", String(audioEnabled));
 };
 
 $("createRoom").onclick = () => {
@@ -151,60 +156,84 @@ function submitAnswer(value) {
     $("streak").textContent = result.streak ? `🔥 連續答對 ${result.streak} 題` : "";
   });
 }
-// 使用 Web Audio API 即時合成音樂與音效，不需外部音檔或額外授權。
-function unlockAudio() {
-  if (!audioEnabled) return;
+// 使用 Web Audio API 合成音樂與音效。瀏覽器通常要求使用者先點擊，才允許播放聲音。
+async function unlockAudio() {
+  if (!audioEnabled) return false;
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
-  if (!AudioCtx) return;
+  if (!AudioCtx) return false;
   if (!audioContext) audioContext = new AudioCtx();
-  if (audioContext.state === "suspended") audioContext.resume().catch(() => {});
+  if (audioContext.state !== "running") await audioContext.resume();
+  audioReady = audioContext.state === "running";
+  return audioReady;
 }
+
 function playTone(freq, duration = 0.16, type = "sine", volume = 0.045, delay = 0) {
-  if (!audioEnabled) return;
-  unlockAudio();
-  if (!audioContext) return;
+  if (!audioEnabled || !audioContext || audioContext.state !== "running") return;
   const start = audioContext.currentTime + delay;
   const osc = audioContext.createOscillator();
   const gain = audioContext.createGain();
   osc.type = type;
   osc.frequency.setValueAtTime(freq, start);
   gain.gain.setValueAtTime(0.0001, start);
-  gain.gain.exponentialRampToValueAtTime(volume, start + 0.018);
+  gain.gain.exponentialRampToValueAtTime(volume, start + 0.025);
   gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
   osc.connect(gain); gain.connect(audioContext.destination);
-  osc.start(start); osc.stop(start + duration + 0.03);
+  osc.start(start); osc.stop(start + duration + 0.04);
+}
+async function soundReadyThen(callback) {
+  try { await unlockAudio(); if (audioReady && typeof callback === "function") callback(); }
+  catch (err) { console.warn("Audio could not start", err); }
 }
 function playCorrectSound() {
-  playTone(660, 0.13, "sine", 0.055);
-  playTone(880, 0.18, "sine", 0.05, 0.11);
+  soundReadyThen(() => {
+    playTone(660, 0.13, "sine", 0.065);
+    playTone(880, 0.2, "sine", 0.06, 0.12);
+  });
 }
 function playWrongSound() {
-  playTone(260, 0.22, "triangle", 0.05);
-  playTone(190, 0.25, "triangle", 0.04, 0.14);
+  soundReadyThen(() => {
+    playTone(260, 0.22, "triangle", 0.06);
+    playTone(190, 0.25, "triangle", 0.05, 0.14);
+  });
 }
 function playFinishSound() {
-  [523, 659, 784, 1047].forEach((f, i) => playTone(f, 0.32, "triangle", 0.055, i * 0.16));
+  soundReadyThen(() => [523, 659, 784, 1047].forEach((f, i) => playTone(f, 0.32, "triangle", 0.065, i * 0.17)));
 }
 function startMusic() {
   if (!audioEnabled || musicTimer) return;
-  unlockAudio();
-  if (!audioContext) return;
-  const notes = [392, 494, 587, 494, 440, 523, 659, 523];
-  let index = 0;
-  const playBeat = () => {
-    if (!audioEnabled || !audioContext) return;
-    const f = notes[index % notes.length];
-    playTone(f, 0.22, "triangle", 0.018);
-    if (index % 2 === 0) playTone(f / 2, 0.28, "sine", 0.012);
-    index++;
-  };
-  playBeat();
-  musicTimer = setInterval(playBeat, 420);
+  soundReadyThen(() => {
+    if (musicTimer || !audioEnabled) return;
+    const notes = [392, 494, 587, 494, 440, 523, 659, 523];
+    const playBeat = () => {
+      if (!audioEnabled || !audioContext || audioContext.state !== "running") return;
+      const f = notes[musicStep % notes.length];
+      playTone(f, 0.24, "triangle", 0.024);
+      if (musicStep % 2 === 0) playTone(f / 2, 0.3, "sine", 0.014);
+      musicStep++;
+    };
+    playBeat();
+    musicTimer = setInterval(playBeat, 430);
+  });
 }
 function stopMusic() {
   if (musicTimer) clearInterval(musicTimer);
   musicTimer = null;
 }
+// 任何明確的使用者操作都可解鎖音訊，提升平板及手機瀏覽器相容性。
+document.addEventListener("pointerdown", () => {
+  if (!audioEnabled || audioReady) return;
+  soundReadyThen(() => {
+    $("audioToggle").textContent = "🔊 音樂／音效：開";
+    if (["countdown", "racing"].includes(lastRaceStatus)) startMusic();
+  });
+}, { passive: true });
+document.addEventListener("keydown", () => {
+  if (!audioEnabled || audioReady) return;
+  soundReadyThen(() => {
+    $("audioToggle").textContent = "🔊 音樂／音效：開";
+    if (["countdown", "racing"].includes(lastRaceStatus)) startMusic();
+  });
+}, { passive: true });
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

@@ -8,7 +8,7 @@ body.race-mode #raceView{display:grid!important;grid-template-columns:minmax(0,1
 body.race-mode #raceView>.panel{min-width:0;min-height:0;margin:0;padding:12px;border-radius:14px;overflow:hidden}
 body.race-mode #raceView>.panel:first-child{display:flex;flex-direction:column}
 body.race-mode #raceView>.panel:first-child .row h2{font-size:clamp(16px,2vw,22px)}
-body.race-mode #lanes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(20px,1fr);gap:3px 10px;flex:1;min-height:0;align-content:stretch;overflow:hidden}
+body.race-mode #lanes{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(24px,1fr);gap:5px;flex:1;min-height:0;align-content:stretch;overflow:auto;padding:2px 0}
 body.race-mode .lane{grid-template-columns:42px minmax(0,1fr) 34px;gap:4px;margin:0;min-width:0}
 body.race-mode .lane .small{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.race-mode .track{height:22px;min-width:0;border-radius:5px}
@@ -25,7 +25,7 @@ body.race-mode #countdownPanel{position:fixed;z-index:5;inset:0;margin:0;border-
 body.race-mode #countdown{font-size:clamp(80px,18vw,160px)}
 body.race-mode #results{position:fixed;z-index:6;inset:0;margin:0;border-radius:0;display:flex;flex-direction:column;justify-content:center;align-items:center;background:#fffffff5}
 body.race-mode #results h2{font-size:clamp(24px,4vw,40px)}
-@media(max-width:700px){body.race-mode .wrap{padding:6px}body.race-mode #raceView{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:6px}body.race-mode #raceView>.panel{padding:8px}body.race-mode #lanes{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 6px}body.race-mode .lane{grid-template-columns:34px minmax(0,1fr) 29px;gap:2px}body.race-mode .lane .small{font-size:9px}body.race-mode .track{height:18px}body.race-mode .car{font-size:15px;line-height:16px}body.race-mode #questionPanel{padding:8px}body.race-mode #questionPanel h2{margin-bottom:2px}body.race-mode .question{font-size:clamp(32px,8vw,48px);margin:4px 0 8px}body.race-mode .answers{gap:6px}body.race-mode .answers button{min-height:42px;padding:5px;font-size:21px}body.race-mode #feedback,body.race-mode #streak{min-height:14px;margin:2px 0;font-size:11px}}
+@media(max-width:700px){body.race-mode .wrap{padding:6px}body.race-mode #raceView{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:6px}body.race-mode #raceView>.panel{padding:8px}body.race-mode #lanes{grid-template-columns:minmax(0,1fr);gap:3px}body.race-mode .lane{grid-template-columns:48px minmax(0,1fr) 38px;gap:4px}body.race-mode .lane .small{font-size:10px}body.race-mode .track{height:20px}body.race-mode .car{font-size:15px;line-height:16px}body.race-mode #questionPanel{padding:8px}body.race-mode #questionPanel h2{margin-bottom:2px}body.race-mode .question{font-size:clamp(32px,8vw,48px);margin:4px 0 8px}body.race-mode .answers{gap:6px}body.race-mode .answers button{min-height:42px;padding:5px;font-size:21px}body.race-mode #feedback,body.race-mode #streak{min-height:14px;margin:2px 0;font-size:11px}}
 @media(max-height:560px){body.race-mode #raceView{grid-template-columns:minmax(0,1.2fr) minmax(240px,.8fr)}body.race-mode #raceView>.panel{padding:6px}body.race-mode .question{font-size:38px;margin:4px 0 8px}body.race-mode .answers button{min-height:42px;padding:5px;font-size:20px}body.race-mode .track{height:17px}}
 @media(max-width:420px){.lane{grid-template-columns:48px minmax(0,1fr) 43px;gap:4px}.track{height:38px}.car{font-size:24px}.panel{padding:12px}}
 
