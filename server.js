@@ -37,6 +37,7 @@ function publicState(room) {
       wrongCount: p.wrongCount || 0,
       accuracy: (p.totalQuestions || 0) ? Math.round((p.correctCount || 0) / p.totalQuestions * 100) : 0
     })).sort((a, b) => b.distance - a.distance || b.accuracy - a.accuracy || a.name.localeCompare(b.name, "zh-Hant")) .map((p, index, arr) => ({ ...p, rank: index + 1 })),
+    winnerLimit: room.winnerLimit || (room.players.size >= 5 ? 3 : 2),
     winners: room.winners
   };
 }
@@ -49,7 +50,8 @@ function sendQuestion(player) {
   io.to(player.id).emit("question", { a: q.a, b: q.b });
 }
 function endIfReady(room) {
-  if (room.winners.length >= 3 && room.status === "racing") {
+  const target = room.winnerLimit || (room.players.size >= 5 ? 3 : 2);
+  if (room.winners.length >= target && room.status === "racing") {
     room.status = "finished";
     room.finishedAt = Date.now();
     broadcast(room);
@@ -98,6 +100,7 @@ io.on("connection", socket => {
     if (!room || room.teacherId !== socket.id) return reply?.({ ok: false, error: "教師教室不存在或連線已失效。" });
     if (room.status !== "lobby") return reply?.({ ok: false, error: "這場比賽已經開始或結束。" });
     if (room.players.size < 2) return reply?.({ ok: false, error: "至少需要 2 位學生加入才能開始。" });
+    room.winnerLimit = room.players.size >= 5 ? 3 : 2;
     room.status = "countdown";
     room.countdownAt = Date.now() + 3500;
     broadcast(room);
