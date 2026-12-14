@@ -116,8 +116,11 @@ function renderState(state) {
     $("questionPanel").classList.add("hidden");
     $("teacherStatsPanel").classList.add("hidden");
     $("results").classList.remove("hidden");
-    $("winners").innerHTML = (state.winners || []).slice(0,3).map((w,i)=>
-      `<div>${["🥇 冠軍","🥈 亞軍","🥉 季軍"][i]}　${escapeHtml(w.name)}</div>`).join("");
+    const winnerLimit = Number(state.winnerLimit || ((state.players || []).length >= 5 ? 3 : 2));
+    const podiumLabels = ["🥇 冠軍", "🥈 亞軍", "🥉 季軍"];
+    const finalWinners = (state.winners || []).slice(0, winnerLimit);
+    $("winners").innerHTML = `<p class="muted small">本場共 ${ (state.players || []).length } 位選手，取前 ${winnerLimit} 名</p>` +
+      finalWinners.map((w, i) => `<div>${podiumLabels[i]}　${escapeHtml(w.name)}</div>`).join("");
     if (lastRaceStatus !== "finished") { stopMusic(); playFinishSound(); }
   }
   lastRaceStatus = state.status;
