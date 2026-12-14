@@ -1,6 +1,7 @@
 const socket = io();
 const $ = id => document.getElementById(id);
 let role = null, roomCode = null, playerName = null, currentQuestion = null, answerLocked = false, countdownTimer = null;
+let audioContext = null, audioEnabled = true, musicTimer = null, lastCountdownValue = null, lastRaceStatus = "lobby";
 
 function enterRaceMode() {
   document.body.classList.add("race-mode");
@@ -19,6 +20,16 @@ function showTab(which) {
 }
 $("teacherTab").onclick = () => showTab("teacher");
 $("studentTab").onclick = () => showTab("student");
+$("audioToggle").onclick = () => {
+  audioEnabled = !audioEnabled;
+  $("audioToggle").textContent = audioEnabled ? "🔊 音樂／音效：開" : "🔇 音樂／音效：關";
+  $("audioToggle").setAttribute("aria-pressed", String(audioEnabled));
+  if (!audioEnabled) stopMusic();
+  else {
+    unlockAudio();
+    if (["countdown", "racing"].includes(lastRaceStatus)) startMusic();
+  }
+};
 
 $("createRoom").onclick = () => {
   socket.emit("teacher:create", {}, result => {
@@ -33,6 +44,7 @@ $("createRoom").onclick = () => {
   });
 };
 $("joinRoom").onclick = () => {
+  unlockAudio();
   const code = $("joinCode").value.trim(), name = $("joinName").value.trim();
   socket.emit("student:join", { code, name }, result => {
     if (!result?.ok) return $("joinMessage").textContent = result?.error || "加入失敗";
@@ -45,6 +57,7 @@ $("joinRoom").onclick = () => {
   });
 };
 $("startRace").onclick = () => {
+  unlockAudio();
   socket.emit("teacher:start", { code: roomCode }, result => {
     if (!result?.ok) message(result?.error || "無法開始");
     else message("已通知全班，準備同步起跑！");
@@ -72,27 +85,46 @@ function renderState(state) {
     }
     $("lanes").innerHTML = state.players.map(p => `
       <div class="lane"><b class="small">${escapeHtml(p.name)}</b>
-      <div class="track"><div class="finish"></div><span class="car" style="left:${Math.max(2,Math.min(96,p.distance/500*100))}%">${p.id === socket.id ? "🐱" : "🐈"}</span></div>
+      <div class="track"><div class="startline"></div><div class="finish"></div><span class="car" style="left:${Math.max(0,Math.min(94,p.distance/500*94))}%">${p.id === socket.id ? "🐱" : "🐈"}</span></div>
       <b class="small" style="text-align:right">${Math.round(p.distance)}m</b></div>`).join("");
   }
-  if (state.status === "countdown") startCountdown(state.countdownAt);
+  if (role === "teacher" && ["countdown", "racing"].includes(state.status)) {
+    $("teacherRacePanel").classList.remove("hidden");
+  } else {
+    $("teacherRacePanel").classList.add("hidden");
+  }
+  if (state.status === "countdown") {
+    startCountdown(state.countdownAt);
+    startMusic();
+  }
   if (state.status === "racing") {
     $("countdownPanel").classList.add("hidden");
     if (role === "student") $("questionPanel").classList.remove("hidden");
+    if (role === "teacher") $("teacherRacePanel").classList.remove("hidden");
+    if (lastRaceStatus !== "racing") startMusic();
   }
   if (state.status === "finished") {
     $("questionPanel").classList.add("hidden");
+    $("teacherRacePanel").classList.add("hidden");
     $("results").classList.remove("hidden");
     $("winners").innerHTML = (state.winners || []).slice(0,3).map((w,i)=>
       `<div>${["🥇 冠軍","🥈 亞軍","🥉 季軍"][i]}　${escapeHtml(w.name)}</div>`).join("");
+    if (lastRaceStatus !== "finished") { stopMusic(); playFinishSound(); }
   }
+  lastRaceStatus = state.status;
 }
 function startCountdown(at) {
   $("countdownPanel").classList.remove("hidden");
   if (countdownTimer) clearInterval(countdownTimer);
   const tick = () => {
     const remain = Math.max(0, at - Date.now());
-    $("countdown").textContent = remain > 500 ? String(Math.ceil(remain/1000)) : "GO!";
+    const shown = remain > 500 ? String(Math.ceil(remain/1000)) : "GO!";
+    $("countdown").textContent = shown;
+    if (shown !== lastCountdownValue) {
+      lastCountdownValue = shown;
+      if (shown === "GO!") playTone(880, 0.24, "sawtooth");
+      else playTone(520, 0.12, "sine");
+    }
     if (!remain) clearInterval(countdownTimer);
   };
   tick(); countdownTimer = setInterval(tick,100);
@@ -115,9 +147,65 @@ function submitAnswer(value) {
   socket.emit("student:answer", { answer:value }, result => {
     if (!result?.ok) { $("feedback").textContent = result?.error || "目前無法作答"; answerLocked=false; return; }
     $("feedback").textContent = result.correct ? `答對！前進 ${result.movement} 公尺！` : "答錯了！倒退 10 公尺！";
+    if (result.correct) playCorrectSound(); else playWrongSound();
     $("streak").textContent = result.streak ? `🔥 連續答對 ${result.streak} 題` : "";
   });
 }
+// 使用 Web Audio API 即時合成音樂與音效，不需外部音檔或額外授權。
+function unlockAudio() {
+  if (!audioEnabled) return;
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return;
+  if (!audioContext) audioContext = new AudioCtx();
+  if (audioContext.state === "suspended") audioContext.resume().catch(() => {});
+}
+function playTone(freq, duration = 0.16, type = "sine", volume = 0.045, delay = 0) {
+  if (!audioEnabled) return;
+  unlockAudio();
+  if (!audioContext) return;
+  const start = audioContext.currentTime + delay;
+  const osc = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, start);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(volume, start + 0.018);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  osc.connect(gain); gain.connect(audioContext.destination);
+  osc.start(start); osc.stop(start + duration + 0.03);
+}
+function playCorrectSound() {
+  playTone(660, 0.13, "sine", 0.055);
+  playTone(880, 0.18, "sine", 0.05, 0.11);
+}
+function playWrongSound() {
+  playTone(260, 0.22, "triangle", 0.05);
+  playTone(190, 0.25, "triangle", 0.04, 0.14);
+}
+function playFinishSound() {
+  [523, 659, 784, 1047].forEach((f, i) => playTone(f, 0.32, "triangle", 0.055, i * 0.16));
+}
+function startMusic() {
+  if (!audioEnabled || musicTimer) return;
+  unlockAudio();
+  if (!audioContext) return;
+  const notes = [392, 494, 587, 494, 440, 523, 659, 523];
+  let index = 0;
+  const playBeat = () => {
+    if (!audioEnabled || !audioContext) return;
+    const f = notes[index % notes.length];
+    playTone(f, 0.22, "triangle", 0.018);
+    if (index % 2 === 0) playTone(f / 2, 0.28, "sine", 0.012);
+    index++;
+  };
+  playBeat();
+  musicTimer = setInterval(playBeat, 420);
+}
+function stopMusic() {
+  if (musicTimer) clearInterval(musicTimer);
+  musicTimer = null;
+}
+
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
