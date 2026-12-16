@@ -2,6 +2,25 @@ const socket = io();
 const $ = id => document.getElementById(id);
 let role = null, roomCode = null, playerName = null, currentQuestion = null, answerLocked = false, countdownTimer = null;
 let audioContext = null, audioEnabled = true, audioReady = false, musicTimer = null, musicStep = 0, lastCountdownValue = null, lastRaceStatus = "lobby";
+const CAT_BREEDS = [
+  {name:"橘貓", color:"#f3a34b", light:"#ffe0a8", pattern:"stripes"},
+  {name:"賓士貓", color:"#f5f5f2", light:"#25252b", pattern:"mask"},
+  {name:"虎斑貓", color:"#b98555", light:"#563a2a", pattern:"stripes"},
+  {name:"三花貓", color:"#fff0d7", light:"#e58b42", pattern:"calico"},
+  {name:"暹羅貓", color:"#f1d9b7", light:"#665044", pattern:"points"},
+  {name:"英國短毛貓", color:"#9da8b5", light:"#687482", pattern:"plain"},
+  {name:"布偶貓", color:"#f3e7d7", light:"#8c7168", pattern:"mask"},
+  {name:"黑貓", color:"#34343c", light:"#17171c", pattern:"plain"}
+];
+function catAvatar(catId, size=34) {
+  const c = CAT_BREEDS[Number(catId) % CAT_BREEDS.length] || CAT_BREEDS[0];
+  let markings = '';
+  if (c.pattern === 'stripes') markings = `<path d="M${size*.34} ${size*.31}l${size*.07} ${size*.13}m${size*.25}-${size*.13}l-${size*.07} ${size*.13}M${size*.39} ${size*.58}l${size*.06} ${size*.08}m${size*.1}-${size*.08}l${size*.06} ${size*.08}" stroke="${c.light}" stroke-width="${size*.055}" stroke-linecap="round"/>`;
+  if (c.pattern === 'mask') markings = `<path d="M${size*.23} ${size*.38}q${size*.12}-${size*.15} ${size*.27} ${size*.02}q${size*.12}-${size*.13} ${size*.27}-.02l-${size*.03} ${size*.24}q-${size*.12} ${size*.13}-${size*.24} 0q-${size*.12} ${size*.13}-${size*.24} 0z" fill="${c.light}"/>`;
+  if (c.pattern === 'calico') markings = `<path d="M${size*.22} ${size*.23}q${size*.12}-${size*.08} ${size*.19} ${size*.08}l-${size*.08} ${size*.16}zM${size*.63} ${size*.48}q${size*.15}-${size*.08} ${size*.19} ${size*.05}l-${size*.08} ${size*.18}z" fill="${c.light}"/>`;
+  if (c.pattern === 'points') markings = `<path d="M${size*.2} ${size*.23}l${size*.16} ${size*.2}l-${size*.08} ${size*.19}q-${size*.13} ${size*.02}-${size*.18}-.1zM${size*.8} ${size*.23}l-${size*.16} ${size*.2}l${size*.08} ${size*.19}q${size*.13} ${size*.02} ${size*.18}-.1z" fill="${c.light}"/>`;
+  return `<svg class="cat-avatar" width="${size}" height="${size}" viewBox="0 0 100 100" role="img" aria-label="${c.name}"><path d="M15 39L18 8Q20 2 26 9L42 24Q50 21 58 24L76 9Q82 3 84 10L86 40Q94 54 87 72Q78 94 50 94Q22 94 13 72Q6 54 15 39Z" fill="${c.color}" stroke="#735d50" stroke-width="3"/>${markings}<ellipse cx="36" cy="55" rx="5" ry="7" fill="#34343a"/><ellipse cx="64" cy="55" rx="5" ry="7" fill="#34343a"/><path d="M45 68q5 5 10 0" fill="none" stroke="#9b5c62" stroke-width="3" stroke-linecap="round"/><path d="M20 65L5 61M20 72L5 75M80 65L95 61M80 72L95 75" stroke="#8b7770" stroke-width="2" stroke-linecap="round"/><circle cx="50" cy="64" r="3" fill="#e88a91"/></svg>`;
+}
 
 function enterRaceMode() {
   document.body.classList.add("race-mode");
@@ -54,7 +73,8 @@ $("joinRoom").onclick = () => {
   socket.emit("student:join", { code, name }, result => {
     if (!result?.ok) return $("joinMessage").textContent = result?.error || "加入失敗";
     role = "student"; roomCode = code; playerName = result.name;
-    $("joinMessage").textContent = "加入成功！";
+    const chosenCat = CAT_BREEDS[Number(result.catId || 0) % CAT_BREEDS.length];
+    $("joinMessage").innerHTML = `加入成功！你的專屬貓咪是：<strong>${chosenCat.name}</strong> ${catAvatar(result.catId, 42)}`;
     $("waiting").classList.remove("hidden");
     $("joinRoom").disabled = true;
     $("joinCode").disabled = true; $("joinName").disabled = true;
@@ -79,7 +99,7 @@ function renderState(state) {
   if (role === "teacher") {
     $("studentCount").textContent = `${state.players.length} 人`;
     $("studentList").innerHTML = state.players.length
-      ? state.players.map((p,i)=>`<div class="row" style="padding:8px 0;border-bottom:1px solid #edf0f4"><span>${i+1}. ${escapeHtml(p.name)}</span><span>${p.connected ? "🟢 已加入" : "⚪ 已離線"}</span></div>`).join("")
+      ? state.players.map((p,i)=>`<div class="row" style="padding:8px 0;border-bottom:1px solid #edf0f4;align-items:center"><span>${catAvatar(p.catId,30)} ${i+1}. ${escapeHtml(p.name)} <small>${CAT_BREEDS[Number(p.catId||0)].name}</small></span><span>${p.connected ? "🟢 已加入" : "⚪ 已離線"}</span></div>`).join("")
       : '<span class="muted">等待學生加入</span>';
     $("startRace").disabled = state.players.length < 2 || state.status !== "lobby";
     $("teacherStatus").textContent = state.status === "lobby" ? "等待學生加入" : state.status === "finished" ? "比賽結束" : "比賽進行中";
@@ -89,8 +109,8 @@ function renderState(state) {
       enterRaceMode();
     }
     $("lanes").innerHTML = state.players.map(p => `
-      <div class="lane"><b class="small">${escapeHtml(p.name)}</b>
-      <div class="track"><div class="startline"></div><div class="finish"></div><span class="car" style="left:${Math.max(0,Math.min(94,p.distance/500*94))}%">${p.id === socket.id ? "🐱" : "🐈"}</span></div>
+      <div class="lane"><b class="small">${catAvatar(p.catId,30)} ${escapeHtml(p.name)}</b>
+      <div class="track"><div class="startline"></div><div class="finish"></div><span class="car" style="left:${Math.max(0,Math.min(94,p.distance/500*94))}%">${catAvatar(p.catId,32)}</span></div>
       <b class="small" style="text-align:right">${Math.round(p.distance)}m</b></div>`).join("");
   }
   if (role === "teacher" && ["countdown", "racing", "finished"].includes(state.status)) {
