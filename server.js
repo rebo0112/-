@@ -10,7 +10,7 @@ const PORT = process.env.PORT || 3000;
 app.use(express.static("public"));
 
 const rooms = new Map();
-const MAX_PLAYERS = 30;
+const MAX_PLAYERS = 8;
 const FINISH_METERS = 500;
 
 function code6() {
@@ -30,7 +30,7 @@ function publicState(room) {
     status: room.status,
     countdownAt: room.countdownAt || null,
     players: [...room.players.values()].map(p => ({
-      id: p.id, name: p.name, distance: p.distance,
+      id: p.id, name: p.name, catId: p.catId, catBreed: p.catBreed, distance: p.distance,
       connected: p.connected, finished: p.finished,
       totalQuestions: p.totalQuestions || 0,
       correctCount: p.correctCount || 0,
@@ -82,8 +82,11 @@ io.on("connection", socket => {
     if (room.players.size >= MAX_PLAYERS) return reply?.({ ok: false, error: "教室人數已滿。" });
     if ([...room.players.values()].some(p => p.name === name)) return reply?.({ ok: false, error: "這個姓名已經加入教室。" });
 
+    const usedCatIds = new Set([...room.players.values()].map(p => p.catId));
+    const catId = Array.from({length: 8}, (_, i) => i).find(i => !usedCatIds.has(i));
+    const catBreeds = ["橘貓", "賓士貓", "虎斑貓", "三花貓", "暹羅貓", "英國短毛貓", "布偶貓", "黑貓"];
     const player = {
-      id: socket.id, name, distance: 0, streak: 0,
+      id: socket.id, name, catId, catBreed: catBreeds[catId], distance: 0, streak: 0,
       totalQuestions: 0, correctCount: 0, wrongCount: 0,
       connected: true, finished: false, question: null
     };
@@ -92,7 +95,7 @@ io.on("connection", socket => {
     socket.data.role = "student";
     socket.data.room = code;
     broadcast(room);
-    reply?.({ ok: true, name, state: publicState(room) });
+    reply?.({ ok: true, name, catId, catBreed: player.catBreed, state: publicState(room) });
   });
 
   socket.on("teacher:start", ({ code }, reply) => {
